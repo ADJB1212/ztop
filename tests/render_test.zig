@@ -392,6 +392,25 @@ test "process row cache invalidates after overlays and geometry changes" {
     try std.testing.expect(app_tui.frame_len > 0);
 }
 
+test "process memory column uses the displayed system total in raw mode" {
+    var frame: [512]u8 = undefined;
+    var plain: [512]u8 = undefined;
+    var app_tui = testTui(&frame);
+    const theme = config.themePreset(.default);
+    var layout: render.ProcessTableLayout = .{ .count = 1 };
+    layout.columns[0] = .mem;
+    layout.column_widths[0] = render.processColumnWidth(.mem);
+    const proc: ztop.sysinfo.ProcStats = .{ .pid = 1, .mem_percent = 12.5 };
+    for ([_]?u64{ null, 4 << 30, 16 << 30, 0 }, [_][]const u8{
+        " 12.5% MEM", "   512.0MB", "     2.0GB", "         -",
+    }) |total, expected| {
+        app_tui.frame_len = 0;
+        layout.memory_total = total;
+        try render.renderProcessRow(&app_tui, &theme, &layout, &proc, false, "", 0, 8, null);
+        try std.testing.expectEqualStrings(expected, stripStyles(frame[0..app_tui.frame_len], &plain));
+    }
+}
+
 test "planProcessTableLayout keeps enabled columns when width allows" {
     var columns = config.ProcessColumns.defaultsMain();
     columns.ppid = true;

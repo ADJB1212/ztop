@@ -30,6 +30,15 @@ pub fn formatUnit(bytes: u64) UnitValue {
     }
 }
 
+pub fn formatProcessMemory(buf: []u8, percent: f32, total: u64) []const u8 {
+    const bytes = @round(@as(f64, @floatFromInt(total)) * percent / 100.0);
+    if (total == 0 or !(bytes >= 0 and bytes < 0x1p64)) return "-";
+    const size = formatUnit(@intFromFloat(bytes));
+    if (size.value >= 999.95 or size.unit.len == 1)
+        return std.fmt.bufPrint(buf, "{d:.0}{s}", .{ size.value, size.unit }) catch "-";
+    return std.fmt.bufPrint(buf, "{d:.1}{s}", .{ size.value, size.unit }) catch "-";
+}
+
 pub fn memoryColor(theme: config.Theme, percent: f32) Tui.Color {
     if (percent >= 80) return theme.memory_critical;
     if (percent >= 60) return theme.memory_warn;

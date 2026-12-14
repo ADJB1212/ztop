@@ -2,6 +2,12 @@ const std = @import("std");
 const config = @import("ztop").config;
 const tui = @import("ztop").tui;
 
+test "raw numbers are opt-in" {
+    try std.testing.expectEqual(false, config.parse("").prefer_raw_numbers);
+    try std.testing.expectEqual(true, config.parse("prefer_raw_numbers = true").prefer_raw_numbers);
+    try std.testing.expectEqual(false, config.parse("prefer_raw_numbers = false").prefer_raw_numbers);
+}
+
 test "config parse applies theme defaults and overrides" {
     const parsed = config.parse(
         \\theme = nord

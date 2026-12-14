@@ -647,6 +647,7 @@ pub fn main(main_init: std.process.Init) !void {
                         causality_name_buf[0..causality_name_len],
                         cached_procs,
                         causality_connections.items,
+                        if (app_config.prefer_raw_numbers) mem.total else null,
                     );
                 } else if (lifeline_view and procs_box_height >= 5) {
                     if (active_tracer) |tracer| {
@@ -689,6 +690,7 @@ pub fn main(main_init: std.process.Init) !void {
                             procs_box_height,
                             cached_procs,
                             pipeline_cache.get(cached_procs),
+                            if (app_config.prefer_raw_numbers) mem.total else null,
                             selected_idx,
                             &scroll_offset,
                         );
@@ -696,7 +698,7 @@ pub fn main(main_init: std.process.Init) !void {
                         var title_buf: [96]u8 = undefined;
                         const sort_name = switch (sort_by) {
                             .cpu => "CPU%",
-                            .mem => "MEM%",
+                            .mem => if (app_config.prefer_raw_numbers) "MEM" else "MEM%",
                             .pid => "PID",
                             .name => "NAME",
                             .disk_read => "Read",
@@ -820,6 +822,7 @@ pub fn main(main_init: std.process.Init) !void {
                         }
 
                         process_layout = render.planProcessTableLayout(current_process_columns.*, procs_box_width -| 4);
+                        if (app_config.prefer_raw_numbers) process_layout.memory_total = display_mem.total;
 
                         var prefix_buf: [256]u8 = undefined;
                         for (0..visible_rows) |row| {

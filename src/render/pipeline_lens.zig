@@ -24,6 +24,7 @@ pub fn renderPipelineLensView(
     height: u16,
     cached_procs: []const sysinfo.ProcStats,
     groups: []const process_commands.PipelineGroup,
+    memory_total: ?u64,
     selected_idx: usize,
     scroll_offset: *usize,
 ) !usize {
@@ -105,7 +106,7 @@ pub fn renderPipelineLensView(
             var name_buf: [96]u8 = undefined;
             const grp_name = std.fmt.bufPrint(&name_buf, "{s} (PID {d})", .{ g.rootName(), g.root_pid }) catch g.rootName();
             try util.writeAlignedCell(app_tui, .{ .fg = theme.process_title, .bold = true }, name_w, .left, grp_name);
-            try renderStats(app_tui, theme, g.total_cpu, g.total_mem, g.total_disk_read_ps + g.total_disk_write_ps, cpu_w, mem_w, disk_w);
+            try renderStats(app_tui, theme, g.total_cpu, g.total_mem, g.total_disk_read_ps + g.total_disk_write_ps, cpu_w, mem_w, disk_w, memory_total);
         } else {
             const ci = flat.child_idx;
             const child = &cached_procs[g.child_proc_indices[ci]];
@@ -131,7 +132,7 @@ pub fn renderPipelineLensView(
                 const row_label = std.fmt.bufPrint(&label_buf, "{s}[{s}] {s}", .{ branch, pill_label, child.name() }) catch child.name();
                 try util.writeAlignedCell(app_tui, child_style, name_w, .left, row_label);
             }
-            try renderStats(app_tui, theme, child.cpu_percent, child.mem_percent, child_disk, cpu_w, mem_w, disk_w);
+            try renderStats(app_tui, theme, child.cpu_percent, child.mem_percent, child_disk, cpu_w, mem_w, disk_w, memory_total);
         }
 
         if (is_sel) try app_tui.resetStyle();
@@ -174,13 +175,17 @@ fn renderStats(
     cpu_w: usize,
     mem_w: usize,
     disk_w: usize,
+    memory_total: ?u64,
 ) !void {
     var buf: [32]u8 = undefined;
 
     const cpu_str = std.fmt.bufPrint(&buf, "{d:.1}%", .{cpu}) catch "?.?%";
     try util.writeAlignedCell(app_tui, .{ .fg = util.usageColor(theme, cpu) }, cpu_w, .right, cpu_str);
 
-    const mem_str = std.fmt.bufPrint(&buf, "{d:.1}%", .{mem}) catch "?.?%";
+    const mem_str = if (memory_total) |total|
+        util.formatProcessMemory(&buf, mem, total)
+    else
+        std.fmt.bufPrint(&buf, "{d:.1}%", .{mem}) catch "?.?%";
     try util.writeAlignedCell(app_tui, .{ .fg = util.memoryColor(theme, mem) }, mem_w, .right, mem_str);
 
     if (disk_bytes_ps > 0) {

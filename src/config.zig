@@ -157,7 +157,7 @@ pub const ProcessColumn = enum(u8) {
             .launch_path => "Launch Path",
             .state => "State",
             .cpu => "CPU%",
-            .mem => "MEM%",
+            .mem => "Memory",
             .threads => "Threads",
             .disk_read => "Disk Read",
             .disk_write => "Disk Write",
@@ -316,6 +316,7 @@ pub const Config = struct {
     ignore_launch_cmd_substr_buf: [256]u8,
     ignore_launch_cmd_substr_len: u16,
     nerd_fonts: bool,
+    prefer_raw_numbers: bool,
     disable_history: bool,
     persist_session: bool,
     enable_ai: bool,
@@ -337,6 +338,7 @@ pub const Config = struct {
             .ignore_launch_cmd_substr_buf = std.mem.zeroes([256]u8),
             .ignore_launch_cmd_substr_len = 0,
             .nerd_fonts = false,
+            .prefer_raw_numbers = false,
             .disable_history = false,
             .persist_session = false,
             .enable_ai = true,
@@ -732,6 +734,11 @@ fn applyEntry(config: *Config, raw_key: []const u8, raw_value: []const u8) !void
 
     if (std.mem.eql(u8, key, "nerd_fonts") or std.mem.eql(u8, key, "nerd_font")) {
         config.nerd_fonts = try parseBool(value);
+        return;
+    }
+
+    if (std.mem.eql(u8, key, "prefer_raw_numbers")) {
+        config.prefer_raw_numbers = try parseBool(value);
         return;
     }
 

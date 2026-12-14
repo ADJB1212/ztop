@@ -8,6 +8,7 @@ const ProcessColumns = config.ProcessColumns;
 const Tui = tui.Tui;
 
 pub const ProcessTableLayout = struct {
+    memory_total: ?u64 = null,
     columns: [config.process_column_order.len]ProcessColumn = undefined,
     column_widths: [config.process_column_order.len]usize = undefined,
     count: usize = 0,
@@ -393,7 +394,10 @@ pub fn renderProcessRow(
                 try util.writeAlignedCell(app_tui, style, column_width, .right, text);
             },
             .mem => {
-                const text = std.fmt.bufPrint(&buf, "{d:4.1}% MEM", .{proc.mem_percent}) catch "";
+                const text = if (layout.memory_total) |total|
+                    util.formatProcessMemory(&buf, proc.mem_percent, total)
+                else
+                    std.fmt.bufPrint(&buf, "{d:4.1}% MEM", .{proc.mem_percent}) catch "";
                 const style: Tui.Style = if (is_selected)
                     .{ .bg = theme.selection_bg, .fg = util.memoryColor(theme.*, proc.mem_percent), .bold = proc.mem_percent >= 10 }
                 else

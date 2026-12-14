@@ -80,6 +80,7 @@ pub fn renderCausalityGraph(
     proc_name_str: []const u8,
     cached_procs: []const sysinfo.ProcStats,
     causality_connections: []const sysinfo.common.NetConnection,
+    memory_total: ?u64,
 ) !void {
     if (height < 5 or width < 30) return;
 
@@ -165,8 +166,13 @@ pub fn renderCausalityGraph(
             const cpu_style: Tui.Style = .{ .fg = util.usageColor(theme, proc.cpu_percent), .bold = proc.cpu_percent >= 50 };
             try app_tui.printStyled(cpu_style, " {d:5.1}%", .{proc.cpu_percent});
 
-            // MEM%
-            try app_tui.printStyled(.{ .fg = util.memoryColor(theme, proc.mem_percent) }, " {d:5.1}%", .{proc.mem_percent});
+            const mem_style: Tui.Style = .{ .fg = util.memoryColor(theme, proc.mem_percent) };
+            if (memory_total) |total| {
+                var buf: [32]u8 = undefined;
+                try util.writeAlignedCell(app_tui, mem_style, 8, .right, util.formatProcessMemory(&buf, proc.mem_percent, total));
+            } else {
+                try app_tui.printStyled(mem_style, " {d:5.1}%", .{proc.mem_percent});
+            }
         }
 
         // Overflow indicator

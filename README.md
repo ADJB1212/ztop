@@ -199,6 +199,7 @@ show_help_on_startup = false
 update_interval_ms = 500
 process_columns = pid,cpu,mem,threads,state,wakeups
 io_process_columns = pid,disk_read,disk_write,ppid
+prefer_raw_numbers = false
 color.tab_active = 141
 enable_ai = true
 ```
@@ -216,6 +217,7 @@ enable_ai = true
 | `enable_ai`            | `true` / `false` — Enable on-device Apple Intelligence diagnosis (macOS 15.0+)                                                                                       |
 | `process_columns`      | Comma-separated list of `pid`, `ppid`, `state`, `cpu`, `mem`, `threads`, `disk_read`, `disk_write`, `wakeups`, `launch_path`, `energy` — or `none`, `default`, `all` |
 | `io_process_columns`   | Same column names, applied to the I/O tab process table                                                                                                              |
+| `prefer_raw_numbers`   | Set to `true` to show process memory in B, KB, MB, or GB. Defaults to `false` (percentage of system RAM). CPU stays in percent.                                      |
 | `color.<key>`          | Named ANSI color (e.g. `bright_cyan`) or xterm-256 index (e.g. `141`)                                                                                                |
 
 The process name column is always visible. Press `C` inside `ztop` to toggle columns interactively.
