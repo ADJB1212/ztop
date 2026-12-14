@@ -240,12 +240,16 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
         return;
     }
 
-    const rows_per_gpu: u16 = if (gpu_box_height >= 7 and gpu_box_width >= 42) 2 else 1;
     const available_rows = gpu_box_height - 2;
-    const visible_gpu_count = @min(gpus.len, @as(usize, @intCast(available_rows / rows_per_gpu)));
+    const show_details = gpu_box_height >= 7 and gpu_box_width >= 42;
+    const rows_per_gpu: u16 = if (show_details) 2 else 1;
+    const reserve_summary = available_rows > 1 and gpus.len > available_rows / rows_per_gpu;
+    const gpu_rows = available_rows - @as(u16, @intFromBool(reserve_summary));
+    const visible_gpu_count = @min(gpus.len, gpu_rows / rows_per_gpu);
+    var extra_rows = gpu_rows - @as(u16, @intCast(visible_gpu_count)) * rows_per_gpu;
+    var row_y = gpu_box_y + 1;
 
-    for (gpus[0..visible_gpu_count], 0..) |gpu, gpu_idx| {
-        const row_y = gpu_box_y + 1 + @as(u16, @intCast(gpu_idx)) * rows_per_gpu;
+    for (gpus[0..visible_gpu_count]) |gpu| {
         const gpu_name = gpu.name();
         const name_limit: usize = if (gpu_box_width > 38) @as(usize, gpu_box_width - 30) else 12;
         const display_name = if (gpu_name.len > name_limit) gpu_name[0..name_limit] else gpu_name;
@@ -263,7 +267,7 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
             try app_tui.printStyled(.{ .fg = theme.muted }, "N/A", .{});
         }
 
-        if (rows_per_gpu == 2 and row_y + 1 < gpu_box_y + gpu_box_height - 1) {
+        if (show_details) {
             try app_tui.moveCursor(gpu_box_x + 2, row_y + 1);
             var wrote_detail = false;
 
@@ -300,10 +304,22 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
             if (!wrote_detail) {
                 try app_tui.printStyled(.{ .fg = theme.muted }, "No additional counters exposed", .{});
             }
+
+            if (gpu.memory_allocated_bytes) |bytes| {
+                if (extra_rows > 0) {
+                    const allocated = render.formatUnit(bytes);
+                    try app_tui.moveCursor(gpu_box_x + 2, row_y + 2);
+                    try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "Allocated: ", .{});
+                    try app_tui.printStyled(.{ .fg = theme.memory_mid }, "{d:.1} {s}", .{ allocated.value, allocated.unit });
+                    extra_rows -= 1;
+                    row_y += 1;
+                }
+            }
         }
+        row_y += rows_per_gpu;
     }
 
-    if (visible_gpu_count < gpus.len and gpu_box_height >= 4) {
+    if (reserve_summary) {
         try app_tui.moveCursor(gpu_box_x + 2, gpu_box_y + gpu_box_height - 2);
         try app_tui.printStyled(.{ .fg = theme.muted }, "+{d} more GPU(s)", .{gpus.len - visible_gpu_count});
     }

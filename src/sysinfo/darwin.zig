@@ -766,6 +766,7 @@ pub const SysInfo = struct {
         try gpu_mod.appendAppleGpuStats(&self.gpu_collector, allocator, result);
         self.updatePowerSample();
         for (result.items) |*gpu| {
+            gpu.memory_total_bytes = if (self.total_mem > 0) self.total_mem else null;
             gpu.power_draw_w = null;
             gpu.power_window_seconds = null;
             if (self.last_power_reading.gpu_watts) |watts| {

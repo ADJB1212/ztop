@@ -413,6 +413,22 @@ test "disk and GPU collectors retain discovered services" {
     try std.testing.expect(si.gpu_collector.initialized);
 }
 
+test "GPU memory usage is relative to installed unified memory" {
+    var si = darwin.SysInfo.init(std.testing.io);
+    defer si.deinit();
+    var gpus: std.ArrayList(common.GpuStats) = .empty;
+    defer gpus.deinit(std.testing.allocator);
+
+    si.total_mem = 32 << 30;
+    try si.refreshGpuStats(std.testing.allocator, &gpus);
+    if (gpus.items.len == 0) return error.SkipZigTest;
+    for (gpus.items) |gpu| try std.testing.expectEqual(@as(?u64, 32 << 30), gpu.memory_total_bytes);
+
+    si.total_mem = 0;
+    try si.refreshGpuStats(std.testing.allocator, &gpus);
+    for (gpus.items) |gpu| try std.testing.expectEqual(null, gpu.memory_total_bytes);
+}
+
 test "GPU refresh reuses caller capacity without accumulating samples" {
     var si = darwin.SysInfo.init(std.testing.io);
     defer si.deinit();

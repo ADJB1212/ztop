@@ -160,9 +160,7 @@ pub fn appendAppleGpuStats(collector: *GpuCollector, allocator: std.mem.Allocato
         if (cf_util.getCFDictionaryNumber(stats_dict, keys.in_use)) |used_bytes| {
             gpu.memory_used_bytes = used_bytes;
         }
-        if (cf_util.getCFDictionaryNumber(stats_dict, keys.alloc)) |allocated_bytes| {
-            gpu.memory_total_bytes = allocated_bytes;
-        }
+        gpu.memory_allocated_bytes = cf_util.getCFDictionaryNumber(stats_dict, keys.alloc);
 
         try result.append(allocator, gpu);
     }
