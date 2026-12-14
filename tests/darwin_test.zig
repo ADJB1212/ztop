@@ -3,6 +3,18 @@ const darwin = @import("ztop").sysinfo.sys_darwin;
 const common = @import("ztop").sysinfo.common;
 const c = darwin.c;
 
+test "SSD SMART temperature and remaining endurance are independent" {
+    const sample = darwin.SsdStats.decode(300, 3, 0);
+    try std.testing.expectApproxEqAbs(@as(f32, 26.85), sample.temperature.?, 0.001);
+    try std.testing.expectEqual(@as(?u8, 97), sample.health);
+    try std.testing.expectEqual(false, sample.warning);
+    const worn = darwin.SsdStats.decode(0xffff, 120, 4);
+    try std.testing.expectEqual(null, worn.temperature);
+    try std.testing.expectEqual(@as(?u8, 0), worn.health);
+    try std.testing.expectEqual(true, worn.warning);
+    try std.testing.expectEqual(null, darwin.SsdStats.decode(0, 0, 0).temperature);
+}
+
 test "network collector reuses storage and releases it" {
     var collector: @TypeOf(@as(darwin.SysInfo, undefined).net_collector) = .{};
     defer collector.deinit(std.testing.allocator);

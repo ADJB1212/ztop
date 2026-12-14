@@ -15,6 +15,7 @@ Built for people who want a focused dashboard in the terminal: quick enough to k
 ## Features
 
 - Five focused views: `Main`, `I/O`, `Sensors`, `Network`, and `Diagnostics`
+- Internal NVMe SSD temperature in Sensors and SSD health in Disk I/O. Health estimates remaining endurance from SMART percentage used. SMART warnings appear separately. Readings refresh every 30 seconds and show `N/A` when unavailable.
 - Live process table with sorting, filtering, tree view, and per-thread drill-down
 - CPU topology map grouping logical threads by physical core, cache domain, and heterogeneous cluster
 - GPU monitoring on Apple Silicon via IORegistry accelerator performance statistics

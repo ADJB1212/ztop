@@ -1,33 +1,34 @@
+#include <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
-#include <CoreFoundation/CoreFoundation.h>
+#include <mach/mach.h>
+#include <math.h>
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdbool.h>
-#include <string.h>
 #include <stdlib.h>
-#include <math.h>
-#include <mach/mach.h>
+#include <string.h>
 
 typedef struct IOReportSubscriptionRef *IOReportSubscriptionRef;
 
 enum {
-    kKtopIOReportFormatInvalid     = 0,
-    kKtopIOReportFormatSimple      = 1,
-    kKtopIOReportFormatState       = 2,
+    kKtopIOReportFormatInvalid = 0,
+    kKtopIOReportFormatSimple = 1,
+    kKtopIOReportFormatState = 2,
     kKtopIOReportFormatSimpleArray = 4,
 };
 
 enum {
-    kKtopIOReportIterOk      = 0,
-    kKtopIOReportIterFailed  = 1,
+    kKtopIOReportIterOk = 0,
+    kKtopIOReportIterFailed = 1,
     kKtopIOReportIterSkipped = 2,
 };
 
 extern CFMutableDictionaryRef IOReportCopyAllChannels(uint64_t a, uint64_t b);
 extern CFMutableDictionaryRef IOReportCopyChannelsInGroup(CFStringRef group, CFStringRef subgroup, uint64_t a, uint64_t b, uint64_t c);
 extern void IOReportMergeChannels(CFMutableDictionaryRef dst, CFMutableDictionaryRef src, CFTypeRef nullPtr);
-extern IOReportSubscriptionRef IOReportCreateSubscription(void *a, CFMutableDictionaryRef desiredChannels, CFMutableDictionaryRef *subbedChannels, uint64_t channelID, CFTypeRef b);
+extern IOReportSubscriptionRef IOReportCreateSubscription(void *a, CFMutableDictionaryRef desiredChannels, CFMutableDictionaryRef *subbedChannels,
+                                                          uint64_t channelID, CFTypeRef b);
 extern CFDictionaryRef IOReportCreateSamples(IOReportSubscriptionRef sub, CFMutableDictionaryRef subbedChannels, CFTypeRef a);
 extern CFDictionaryRef IOReportCreateSamplesDelta(CFDictionaryRef prev, CFDictionaryRef current, CFTypeRef a);
 
@@ -73,7 +74,8 @@ typedef struct {
 } __attribute__((packed)) SMCKeyData_t;
 
 static uint32_t four_char_code(const char *str) {
-    if (!str) return 0;
+    if (!str)
+        return 0;
     uint32_t code = 0;
     for (int i = 0; i < 4 && str[i]; i++) {
         code = (code << 8) | (uint8_t)str[i];
@@ -112,7 +114,8 @@ static smc_key_info_cache_t *get_smc_key_cache_entry(uint32_t key_code) {
 bool ztop_smc_decode(uint32_t data_type, const uint8_t *bytes, uint32_t size, double *out_val);
 
 static bool smc_read_double(io_connect_t conn, const char *key, double *out_val) {
-    if (!conn || !key || !out_val) return false;
+    if (!conn || !key || !out_val)
+        return false;
     uint32_t key_code = four_char_code(key);
     smc_key_info_cache_t *cached = get_smc_key_cache_entry(key_code);
     if (cached && cached->checked && !cached->valid) {
@@ -172,12 +175,17 @@ static bool smc_read_double(io_connect_t conn, const char *key, double *out_val)
 }
 
 bool ztop_smc_decode(uint32_t data_type, const uint8_t *b, uint32_t size, double *out_val) {
-    if (!b || !out_val || size > 32) return false;
+    if (!b || !out_val || size > 32)
+        return false;
     uint32_t required = 2;
-    if (data_type == four_char_code("ui8 ") || data_type == four_char_code("si8 ")) required = 1;
-    else if (data_type == four_char_code("ui32") || data_type == four_char_code("flt ")) required = 4;
-    else if (data_type == four_char_code("ioft")) required = 8;
-    if (size < required) return false;
+    if (data_type == four_char_code("ui8 ") || data_type == four_char_code("si8 "))
+        required = 1;
+    else if (data_type == four_char_code("ui32") || data_type == four_char_code("flt "))
+        required = 4;
+    else if (data_type == four_char_code("ioft"))
+        required = 8;
+    if (size < required)
+        return false;
     if (data_type == four_char_code("ui8 ")) {
         *out_val = (double)b[0];
         return true;
@@ -212,7 +220,8 @@ bool ztop_smc_decode(uint32_t data_type, const uint8_t *b, uint32_t size, double
         return true;
     } else if (data_type == four_char_code("ioft")) {
         uint64_t bits = 0;
-        for (unsigned i = 0; i < 8; i++) bits |= (uint64_t)b[i] << (8 * i);
+        for (unsigned i = 0; i < 8; i++)
+            bits |= (uint64_t)b[i] << (8 * i);
         int64_t raw;
         memcpy(&raw, &bits, sizeof(raw));
         *out_val = (double)raw / 65536.0;
@@ -220,8 +229,6 @@ bool ztop_smc_decode(uint32_t data_type, const uint8_t *b, uint32_t size, double
     }
     return false;
 }
-
-
 
 typedef struct {
     IOReportSubscriptionRef sub;
@@ -241,7 +248,8 @@ typedef struct {
 
 void *ztop_power_init(void) {
     ztop_power_state_t *state = (ztop_power_state_t *)calloc(1, sizeof(ztop_power_state_t));
-    if (!state) return NULL;
+    if (!state)
+        return NULL;
 
     @autoreleasepool {
         CFMutableDictionaryRef energy = IOReportCopyChannelsInGroup(CFSTR("Energy Model"), NULL, 0, 0, 0);
@@ -267,8 +275,10 @@ void *ztop_power_init(void) {
                 state->sub = sub;
                 state->subbed_channels = subbed;
             } else {
-                if (sub) CFRelease((CFTypeRef)sub);
-                if (subbed) CFRelease(subbed);
+                if (sub)
+                    CFRelease((CFTypeRef)sub);
+                if (subbed)
+                    CFRelease(subbed);
             }
         }
 
@@ -296,7 +306,8 @@ void *ztop_power_init(void) {
 
 ztop_power_reading_t ztop_power_sample(void *handle) {
     ztop_power_reading_t result = {0};
-    if (!handle) return result;
+    if (!handle)
+        return result;
     ztop_power_state_t *state = (ztop_power_state_t *)handle;
 
     @autoreleasepool {
@@ -311,31 +322,38 @@ ztop_power_reading_t ztop_power_sample(void *handle) {
                 __block uint64_t gpu_nj = 0;
                 __block bool gpu_valid = false;
                 IOReportIterate(current, ^(CFDictionaryRef channel) {
-                    if (IOReportChannelGetFormat(channel) != kKtopIOReportFormatSimple) return (int)kKtopIOReportIterOk;
+                    if (IOReportChannelGetFormat(channel) != kKtopIOReportFormatSimple)
+                        return (int)kKtopIOReportIterOk;
                     CFStringRef group_ref = IOReportChannelGetGroup(channel);
                     CFStringRef name_ref = IOReportChannelGetChannelName(channel);
-                    if (!group_ref || !name_ref) return (int)kKtopIOReportIterOk;
+                    if (!group_ref || !name_ref)
+                        return (int)kKtopIOReportIterOk;
                     char group[128] = {0}, name[128] = {0};
                     if (!CFStringGetCString(group_ref, group, sizeof(group), kCFStringEncodingUTF8) ||
-                        !CFStringGetCString(name_ref, name, sizeof(name), kCFStringEncodingUTF8)) return (int)kKtopIOReportIterOk;
+                        !CFStringGetCString(name_ref, name, sizeof(name), kCFStringEncodingUTF8))
+                        return (int)kKtopIOReportIterOk;
                     long raw = IOReportSimpleGetIntegerValue(channel, 0);
-                    if (raw < 0) return (int)kKtopIOReportIterOk;
+                    if (raw < 0)
+                        return (int)kKtopIOReportIterOk;
                     uint64_t energy = (uint64_t)raw;
                     int domain = -1;
                     if (strcmp(group, "Energy Model") == 0) {
                         if (strcmp(name, "GPU Energy") == 0) {
                             gpu_nj += energy;
                             gpu_valid = true;
-                        } else if (strcmp(name, "CPU Energy") == 0) domain = 0;
+                        } else if (strcmp(name, "CPU Energy") == 0)
+                            domain = 0;
                         else {
                             size_t len = strlen(name);
-                            if (len >= 4 && strcmp(name + len - 4, "_CPU") == 0 &&
-                                (strncmp(name, "EACC", 4) == 0 || strncmp(name, "PACC", 4) == 0)) {
+                            if (len >= 4 && strcmp(name + len - 4, "_CPU") == 0 && (strncmp(name, "EACC", 4) == 0 || strncmp(name, "PACC", 4) == 0)) {
                                 clusters += energy;
                                 saw_clusters = true;
-                            } else if (strncmp(name, "GPU", 3) == 0) domain = 1;
-                            else if (strncmp(name, "ANE", 3) == 0) domain = 2;
-                            else if (strncmp(name, "DRAM", 4) == 0) domain = 3;
+                            } else if (strncmp(name, "GPU", 3) == 0)
+                                domain = 1;
+                            else if (strncmp(name, "ANE", 3) == 0)
+                                domain = 2;
+                            else if (strncmp(name, "DRAM", 4) == 0)
+                                domain = 3;
                         }
                         if (domain >= 0) {
                             em[domain] += energy;
@@ -344,12 +362,17 @@ ztop_power_reading_t ztop_power_sample(void *handle) {
                     } else if (strcmp(group, "PMP") == 0) {
                         CFStringRef sub_ref = IOReportChannelGetSubGroup(channel);
                         char subgroup[128] = {0};
-                        if (sub_ref) CFStringGetCString(sub_ref, subgroup, sizeof(subgroup), kCFStringEncodingUTF8);
+                        if (sub_ref)
+                            CFStringGetCString(sub_ref, subgroup, sizeof(subgroup), kCFStringEncodingUTF8);
                         if (strcmp(subgroup, "Energy Counters") == 0) {
-                            if (strcmp(name, "ECPU") == 0 || strcmp(name, "PCPU") == 0) domain = 0;
-                            else if (strcmp(name, "GPU") == 0 || strcmp(name, "GPU SRAM") == 0) domain = 1;
-                            else if (strcmp(name, "ANE") == 0) domain = 2;
-                            else if (strcmp(name, "DRAM") == 0) domain = 3;
+                            if (strcmp(name, "ECPU") == 0 || strcmp(name, "PCPU") == 0)
+                                domain = 0;
+                            else if (strcmp(name, "GPU") == 0 || strcmp(name, "GPU SRAM") == 0)
+                                domain = 1;
+                            else if (strcmp(name, "ANE") == 0)
+                                domain = 2;
+                            else if (strcmp(name, "DRAM") == 0)
+                                domain = 3;
                             if (domain >= 0) {
                                 pmp[domain] += energy;
                                 pmp_mask |= 1u << domain;
@@ -387,23 +410,30 @@ ztop_power_reading_t ztop_power_sample(void *handle) {
     return result;
 }
 void ztop_power_deinit(void *handle) {
-    if (!handle) return;
+    if (!handle)
+        return;
     ztop_power_state_t *state = (ztop_power_state_t *)handle;
     @autoreleasepool {
-        if (state->subbed_channels) CFRelease(state->subbed_channels);
-        if (state->sub) CFRelease((CFTypeRef)state->sub);
-        if (state->smc_conn != 0) IOServiceClose(state->smc_conn);
+        if (state->subbed_channels)
+            CFRelease(state->subbed_channels);
+        if (state->sub)
+            CFRelease((CFTypeRef)state->sub);
+        if (state->smc_conn != 0)
+            IOServiceClose(state->smc_conn);
     }
     free(state);
 }
 
 double ztop_smc_read_temperature(void *handle, const char *key) {
-    if (!handle || !key) return 0.0;
+    if (!handle || !key)
+        return 0.0;
     ztop_power_state_t *state = (ztop_power_state_t *)handle;
-    if (state->smc_conn == 0) return 0.0;
+    if (state->smc_conn == 0)
+        return 0.0;
     double val = 0.0;
     if (smc_read_double(state->smc_conn, key, &val)) {
-        if (val > 5.0 && val < 130.0) return val;
+        if (val > 5.0 && val < 130.0)
+            return val;
     }
     return 0.0;
 }

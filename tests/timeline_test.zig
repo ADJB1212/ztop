@@ -349,7 +349,9 @@ test "toBytes/fromBytes preserves snapshot scalar fields" {
     snap.mem_usage_pct = 50.0;
     snap.disk = .{ .read_bytes_ps = 100_000, .write_bytes_ps = 200_000 };
     snap.net = .{ .rx_bytes_ps = 1_000_000, .tx_bytes_ps = 500_000, .rx_bytes = 99, .tx_bytes = 88 };
-    snap.thermal = .{ .cpu_temp = 72.3, .gpu_temp = null };
+    snap.thermal = .{ .cpu_temp = 72.3, .gpu_temp = null, .ssd_temp = 37.5 };
+    snap.disk.ssd_health_percent = 94;
+    snap.disk.ssd_warning = true;
     snap.battery = .{ .charge_percent = 85.0, .power_draw_w = 12.5, .status = .discharging };
     tl.recordSnapshot(snap, &.{});
 
@@ -370,6 +372,9 @@ test "toBytes/fromBytes preserves snapshot scalar fields" {
     try std.testing.expect(s.thermal.cpu_temp != null);
     try std.testing.expectApproxEqAbs(@as(f32, 72.3), s.thermal.cpu_temp.?, 0.01);
     try std.testing.expectEqual(@as(?f32, null), s.thermal.gpu_temp);
+    try std.testing.expectEqual(@as(?f32, 37.5), s.thermal.ssd_temp);
+    try std.testing.expectEqual(@as(?u8, 94), s.disk.ssd_health_percent);
+    try std.testing.expectEqual(true, s.disk.ssd_warning);
     try std.testing.expect(s.battery.charge_percent != null);
     try std.testing.expectApproxEqAbs(@as(f32, 85.0), s.battery.charge_percent.?, 0.001);
     try std.testing.expectEqual(common.BatteryStatus.discharging, s.battery.status);
@@ -661,14 +666,23 @@ test "version two sessions retain power with no averaging window" {
     tl.recordSnapshot(snap, &.{});
     const bytes = try tl.toBytes(std.testing.allocator);
     defer std.testing.allocator.free(bytes);
-    // Remove the optional window field after this snapshot's battery power.
+    // Remove SSD fields for v3, then the power window for v2.
     const window_offset = 12 + 8 + 4 + 4 + 7 * 8 + 4 + 6 * 8 + 4 * 5;
-    const legacy = try std.testing.allocator.alloc(u8, bytes.len - 5);
-    defer std.testing.allocator.free(legacy);
-    @memcpy(legacy[0..window_offset], bytes[0..window_offset]);
-    @memcpy(legacy[window_offset..], bytes[window_offset + 5 ..]);
-    std.mem.writeInt(u32, legacy[4..8], 2, .little);
+    const ssd_offset = window_offset + 5 + 1;
+    const v3 = try std.testing.allocator.alloc(u8, bytes.len - 7);
+    defer std.testing.allocator.free(v3);
+    @memcpy(v3[0..ssd_offset], bytes[0..ssd_offset]);
+    @memcpy(v3[ssd_offset..], bytes[ssd_offset + 7 ..]);
+    std.mem.writeInt(u32, v3[4..8], 3, .little);
     var restored = Timeline.init();
+    try restored.fromBytes(v3);
+    try std.testing.expectEqual(null, restored.getSnapshot(0).?.disk.ssd_health_percent);
+    try std.testing.expectEqual(null, restored.getSnapshot(0).?.thermal.ssd_temp);
+    const legacy = try std.testing.allocator.alloc(u8, v3.len - 5);
+    defer std.testing.allocator.free(legacy);
+    @memcpy(legacy[0..window_offset], v3[0..window_offset]);
+    @memcpy(legacy[window_offset..], v3[window_offset + 5 ..]);
+    std.mem.writeInt(u32, legacy[4..8], 2, .little);
     try restored.fromBytes(legacy);
     try std.testing.expectEqual(@as(?f32, 4), restored.getSnapshot(0).?.battery.power_draw_w);
     try std.testing.expectEqual(null, restored.getSnapshot(0).?.battery.power_window_seconds);

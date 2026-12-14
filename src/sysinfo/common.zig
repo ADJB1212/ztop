@@ -130,6 +130,8 @@ pub const MemStats = struct {
 };
 
 pub const DiskStats = struct {
+    ssd_health_percent: ?u8 = null,
+    ssd_warning: bool = false,
     read_bytes_ps: u64 = 0,
     write_bytes_ps: u64 = 0,
     capacity_used_bytes: u64 = 0,
@@ -186,6 +188,7 @@ pub const NetStats = struct {
 };
 
 pub const ThermalStats = struct {
+    ssd_temp: ?f32 = null,
     cpu_temp: ?f32 = null,
     gpu_temp: ?f32 = null,
 };

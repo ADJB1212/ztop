@@ -453,6 +453,15 @@ pub fn main(main_init: std.process.Init) !void {
                         display_mem,
                     );
                 } else if (current_tab == 2) {
+                    var health_buf: [48]u8 = undefined;
+                    const health_text = if (display_disk.ssd_health_percent) |health|
+                        try std.fmt.bufPrint(&health_buf, "SSD Health: {d}%{s}", .{ health, if (display_disk.ssd_warning) " (SMART warning)" else "" })
+                    else
+                        "SSD Health: N/A";
+                    const disk_details = [_]render.DetailLine{.{
+                        .text = health_text,
+                        .style = .{ .fg = if (display_disk.ssd_warning) theme.usage_critical else theme.disk_title, .bold = true },
+                    }};
                     try render.renderDualRateBox(
                         &app_tui,
                         theme,
@@ -476,7 +485,7 @@ pub fn main(main_init: std.process.Init) !void {
                             .history = &disk_write_history,
                             .color = theme.io_rate,
                         },
-                        &.{},
+                        if (cpu_box_height >= 6) &disk_details else &.{},
                         .{
                             .label = "USED",
                             .short_label = "U ",

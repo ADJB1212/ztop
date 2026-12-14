@@ -1,7 +1,7 @@
-#import <Foundation/Foundation.h>
 #import <CoreWLAN/CWChannel.h>
 #import <CoreWLAN/CWInterface.h>
 #import <CoreWLAN/CWWiFiClient.h>
+#import <Foundation/Foundation.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>

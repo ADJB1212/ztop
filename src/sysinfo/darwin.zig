@@ -155,6 +155,22 @@ fn getBatteryKeys() ?BatteryKeys {
     };
 }
 
+extern fn ztop_ssd_smart(kelvin: *u16, used: *u8, warning: *u8) bool;
+
+pub const SsdStats = struct {
+    temperature: ?f32 = null,
+    health: ?u8 = null,
+    warning: bool = false,
+
+    pub fn decode(kelvin: u16, used: u8, warning: u8) SsdStats {
+        return .{
+            .temperature = if (kelvin == 0 or kelvin == 0xffff) null else @as(f32, @floatFromInt(kelvin)) - 273.15,
+            .health = 100 -| used,
+            .warning = warning != 0,
+        };
+    }
+};
+
 pub const SysInfo = struct {
     io: std.Io,
     prev_ticks: [4]u64 = .{ 0, 0, 0, 0 },
@@ -183,6 +199,8 @@ pub const SysInfo = struct {
     prev_disk_write: u64 = 0,
     disk_usage: DiskUsage = .{ .total_bytes = 0, .used_bytes = 0 },
     disk_collector: DiskCollector = .{},
+    ssd_stats: SsdStats = .{},
+    prev_ssd_ms: ?i64 = null,
     gpu_collector: GpuCollector = .{},
     prev_net_rx: u64 = 0,
     net_collector: net_mod.NetCollector = .{},
@@ -479,6 +497,18 @@ pub const SysInfo = struct {
         };
     }
 
+    fn getSsdStats(self: *SysInfo, now: i64) SsdStats {
+        if (self.prev_ssd_ms) |last| {
+            if (now >= last and now - last < 30_000) return self.ssd_stats;
+        }
+        var kelvin: u16 = undefined;
+        var used: u8 = undefined;
+        var warning: u8 = undefined;
+        self.ssd_stats = if (ztop_ssd_smart(&kelvin, &used, &warning)) SsdStats.decode(kelvin, used, warning) else .{};
+        self.prev_ssd_ms = now;
+        return self.ssd_stats;
+    }
+
     pub fn getDiskStats(self: *SysInfo) DiskStats {
         const stats = self.disk_collector.readTotals() catch DiskTotals{ .read_bytes = 0, .write_bytes = 0 };
         const now = nowMs(self.io);
@@ -498,7 +528,10 @@ pub const SysInfo = struct {
         self.prev_disk_write = stats.write_bytes;
         self.prev_disk_ms = now;
 
+        const ssd = self.getSsdStats(now);
         return .{
+            .ssd_health_percent = ssd.health,
+            .ssd_warning = ssd.warning,
             .read_bytes_ps = read_ps,
             .write_bytes_ps = write_ps,
             .capacity_used_bytes = self.disk_usage.used_bytes,
@@ -640,6 +673,7 @@ pub const SysInfo = struct {
         }
 
         self.thermal_stats = self.readThermalStats();
+        self.thermal_stats.ssd_temp = self.getSsdStats(now).temperature;
         self.prev_thermal_ms = now;
         return self.thermal_stats;
     }

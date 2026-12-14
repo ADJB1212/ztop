@@ -737,7 +737,7 @@ pub const Timeline = struct {
         const magic = try r.readBytesFixed(4);
         if (!std.mem.eql(u8, magic, &SESSION_MAGIC)) return error.InvalidSessionFile;
         const version = try r.readU32();
-        if (version != 2 and version != SESSION_VERSION) return error.UnsupportedSessionVersion;
+        if (version < 2 or version > SESSION_VERSION) return error.UnsupportedSessionVersion;
 
         var restored = Timeline.init();
 
@@ -805,7 +805,7 @@ pub const Timeline = struct {
 /// Magic bytes identifying a ztop session file.
 pub const SESSION_MAGIC: [4]u8 = "ZTOP".*;
 /// Binary format version. Increment when the schema changes incompatibly.
-pub const SESSION_VERSION: u32 = 3;
+pub const SESSION_VERSION: u32 = 4;
 /// Maximum file size that loadFromDisk will accept (guards against corrupt/huge files).
 const SESSION_MAX_BYTES: usize = 4 * 1024 * 1024;
 
@@ -869,6 +869,9 @@ fn serializeSnapshot(gpa: std.mem.Allocator, buf: *std.ArrayList(u8), snap: *con
     try appendOptF32(gpa, buf, snap.battery.power_draw_w);
     try appendOptF32(gpa, buf, snap.battery.power_window_seconds);
     try buf.append(gpa, @backingInt(snap.battery.status));
+    try appendOptF32(gpa, buf, snap.thermal.ssd_temp);
+    try buf.append(gpa, snap.disk.ssd_health_percent orelse 0xff);
+    try buf.append(gpa, @intFromBool(snap.disk.ssd_warning));
     try appendU32(gpa, buf, snap.proc_count);
     for (snap.procs[0..snap.proc_count]) |p| {
         try appendU32(gpa, buf, p.pid);
@@ -983,6 +986,12 @@ fn deserializeSnapshot(r: *ByteReader, version: u32) !SystemSnapshot {
         .procs = undefined,
     };
 
+    if (version >= 4) {
+        snap.thermal.ssd_temp = try r.readOptF32();
+        const health = try r.readByte();
+        if (health <= 100) snap.disk.ssd_health_percent = health;
+        snap.disk.ssd_warning = try r.readByte() != 0;
+    }
     const proc_count = try r.readU32();
     if (proc_count > MAX_SNAPSHOT_PROCS) return error.InvalidSessionFile;
     snap.proc_count = @intCast(proc_count);

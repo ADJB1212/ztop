@@ -209,6 +209,12 @@ pub fn renderDualRateBox(
     var content_y = inner_y;
     var content_height = inner_height;
 
+    if (usage) |usage_series| {
+        try renderUsageMetricRow(app_tui, theme, inner_x, content_y, inner_width, usage_series);
+        content_y += 1;
+        content_height -= 1;
+    }
+
     for (detail_lines) |detail| {
         if (content_height == 0) return;
         try app_tui.moveCursor(inner_x, content_y);
@@ -223,15 +229,9 @@ pub fn renderDualRateBox(
         content_height -|= 1;
     }
 
-    if (usage) |usage_series| {
-        if (content_height == 0) return;
-        try renderUsageMetricRow(app_tui, theme, inner_x, content_y, inner_width, usage_series);
+    if (usage != null and content_height > 2) {
         content_y += 1;
-        content_height -|= 1;
-        if (content_height > 2) {
-            content_y += 1;
-            content_height -|= 1;
-        }
+        content_height -= 1;
     }
 
     if (content_height == 0) return;

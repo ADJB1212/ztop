@@ -117,8 +117,8 @@ fn resolveSdkRoot(b: *std.Build) []const u8 {
 fn configureNativeModule(b: *std.Build, module: *std.Build.Module, sdk_root: []const u8, fm_lib: std.Build.LazyPath) void {
     module.addObjectFile(fm_lib);
     module.addCSourceFiles(.{
-        .files = &.{ "src/sysinfo/darwin/wifi.m", "src/sysinfo/darwin/power.m" },
-        .flags = &([_][]const u8{"-fuse-ld=lld"} ++ if (module.optimize != .debug) [_][]const u8{ "-O3", "-fvectorize" } else [_][]const u8{ "-Wall", "-Wextra" }),
+        .files = &.{ "src/sysinfo/darwin/wifi.m", "src/sysinfo/darwin/power.m", "src/sysinfo/darwin/ssd.c" },
+        .flags = if (module.optimize != .debug) &.{ "-O3", "-fvectorize" } else &.{ "-Wall", "-Wextra" },
     });
     module.addSystemIncludePath(.{ .cwd_relative = b.pathJoin(&.{ sdk_root, "usr/include" }) });
     module.addSystemFrameworkPath(.{ .cwd_relative = b.pathJoin(&.{ sdk_root, "System/Library/Frameworks" }) });

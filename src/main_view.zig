@@ -167,26 +167,20 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
     );
 
     if (cpu_box_height >= 3) {
-        try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 1);
-        try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "CPU Temp: ", .{});
-        if (thermal.cpu_temp) |t| {
-            try app_tui.printStyled(.{ .fg = theme.io_rate, .bold = true }, "{d:4.1} {s}", .{ temp_unit.format(t), temp_unit.label() });
-        } else {
-            try app_tui.printStyled(.{ .fg = theme.muted }, "N/A", .{});
-        }
-
-        if (cpu_box_height >= 4) {
-            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 2);
-            try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "GPU Temp: ", .{});
-            if (aggregateGpuTemp(thermal, gpus)) |t| {
+        const temperatures = [_]?f32{ thermal.cpu_temp, aggregateGpuTemp(thermal, gpus), thermal.ssd_temp };
+        for ([_][]const u8{ "CPU", "GPU", "SSD" }, temperatures, 0..) |label, temperature, i| {
+            if (i >= cpu_box_height - 2) break;
+            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 1 + @as(u16, @intCast(i)));
+            try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "{s} Temp: ", .{label});
+            if (temperature) |t| {
                 try app_tui.printStyled(.{ .fg = theme.io_rate, .bold = true }, "{d:4.1} {s}", .{ temp_unit.format(t), temp_unit.label() });
             } else {
                 try app_tui.printStyled(.{ .fg = theme.muted }, "N/A", .{});
             }
         }
 
-        if (cpu_box_height >= 5) {
-            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 3);
+        if (cpu_box_height >= 6) {
+            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 4);
             try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "Charge: ", .{});
             if (battery.charge_percent) |c| {
                 try app_tui.printStyled(.{ .fg = theme.io_rate, .bold = true }, "{d:4.1}%", .{c});
@@ -195,14 +189,14 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
             }
         }
 
-        if (cpu_box_height >= 6) {
+        if (cpu_box_height >= 7) {
             const power_label = switch (battery.status) {
                 .charging => "Input: ",
                 .discharging => "Draw: ",
                 .full => "Power: ",
                 .unknown => "Power: ",
             };
-            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 4);
+            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 5);
             try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "{s}", .{power_label});
             if (battery.power_draw_w) |w| {
                 const averaged = (battery.power_window_seconds orelse 0) > 15;
@@ -215,8 +209,8 @@ pub fn renderSensorsTab(app_tui: *Tui, theme: config.Theme, cpu_box_x: u16, cpu_
             }
         }
 
-        if (cpu_box_height >= 7) {
-            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 5);
+        if (cpu_box_height >= 8) {
+            try app_tui.moveCursor(cpu_box_x + 2, cpu_box_y + 6);
             try app_tui.printStyled(.{ .fg = theme.text, .dim = true }, "Status: ", .{});
             try app_tui.printStyled(.{ .fg = theme.text }, "{s}", .{batteryStatusLabel(battery.status)});
         }

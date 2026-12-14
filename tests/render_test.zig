@@ -522,7 +522,7 @@ test "formatProcessRate returns empty when destination is too small" {
     try std.testing.expectEqualStrings("", render.formatProcessRate(&tiny, 'R', std.math.maxInt(u64)));
 }
 
-test "renderDualRateBox shows disk usage as static row with spacer before live rates" {
+test "renderDualRateBox shows SSD health below disk usage with a spacer before live rates" {
     var read_history: ztop.history.RateHistory = .{};
     var write_history: ztop.history.RateHistory = .{};
     read_history.append(512);
@@ -554,7 +554,7 @@ test "renderDualRateBox shows disk usage as static row with spacer before live r
             .history = &write_history,
             .color = .bright_cyan,
         },
-        &.{},
+        &.{.{ .text = "SSD Health: 97%", .style = .{} }},
         .{
             .label = "USED",
             .short_label = "U ",
@@ -567,7 +567,8 @@ test "renderDualRateBox shows disk usage as static row with spacer before live r
 
     const output = app_tui.frame_buf[0..app_tui.frame_len];
     try expectCursorBeforeText(output, "\x1b[2;3H", "USED ");
-    try expectCursorBeforeText(output, "\x1b[4;3H", "READ ");
-    try expectCursorBeforeText(output, "\x1b[5;3H", "WRITE ");
+    try expectCursorBeforeText(output, "\x1b[3;3H", "SSD Health: 97%");
+    try expectCursorBeforeText(output, "\x1b[5;3H", "READ ");
+    try expectCursorBeforeText(output, "\x1b[6;3H", "WRITE ");
     try std.testing.expect(std.mem.indexOf(u8, output, "U ") == null);
 }
