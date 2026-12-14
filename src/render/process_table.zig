@@ -8,6 +8,7 @@ const ProcessColumns = config.ProcessColumns;
 const Tui = tui.Tui;
 
 pub const ProcessTableLayout = struct {
+    home_dir: []const u8 = "",
     memory_total: ?u64 = null,
     columns: [config.process_column_order.len]ProcessColumn = undefined,
     column_widths: [config.process_column_order.len]usize = undefined,
@@ -375,8 +376,15 @@ pub fn renderProcessRow(
             .launch_path => {
                 const style: Tui.Style = if (is_selected) .{ .bg = theme.selection_bg, .fg = theme.muted } else .{ .fg = theme.muted };
                 const launch = proc.launchCommand();
-                const text = if (launch.len > 0) launch else "-";
-                try util.writeAlignedCell(app_tui, style, column_width, .left, text);
+                const home = layout.home_dir;
+                if (column_width > 0 and home.len > 0 and std.mem.startsWith(u8, launch, home) and
+                    (launch.len == home.len or launch[home.len] == '/'))
+                {
+                    try app_tui.writeStyled(style, "~");
+                    try util.writeAlignedCell(app_tui, style, column_width - 1, .left, launch[home.len..]);
+                } else {
+                    try util.writeAlignedCell(app_tui, style, column_width, .left, if (launch.len > 0) launch else "-");
+                }
             },
             .state => {
                 const style: Tui.Style = if (is_selected)

@@ -58,6 +58,7 @@ pub fn main(main_init: std.process.Init) !void {
     }
 
     const app_config = ztop.config.load(allocator, io, main_init.environ_map);
+    const home_dir = std.mem.trimEnd(u8, main_init.environ_map.get("HOME") orelse "", "/");
     const theme = app_config.theme;
 
     var act: posix.Sigaction = .{
@@ -822,6 +823,7 @@ pub fn main(main_init: std.process.Init) !void {
                         }
 
                         process_layout = render.planProcessTableLayout(current_process_columns.*, procs_box_width -| 4);
+                        process_layout.home_dir = home_dir;
                         if (app_config.prefer_raw_numbers) process_layout.memory_total = display_mem.total;
 
                         var prefix_buf: [256]u8 = undefined;
