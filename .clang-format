@@ -1,0 +1,16 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 150
+PointerAlignment: Right
+SortIncludes:
+  Enabled: true
+BinPackParameters: "BinPack"
+BinPackArguments: false
+AllowShortFunctionsOnASingleLine: Empty
+MaxEmptyLinesToKeep: 1
+Standard: Latest
+BreakBeforeBraces: Attach
+ObjCBlockIndentWidth: 4
+ObjCBreakBeforeNestedBlockParam: true
+ObjCSpaceAfterProperty: true
+ObjCSpaceBeforeProtocolList: true
